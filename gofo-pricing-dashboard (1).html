@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GOFO 价卡测算看板</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#F0F2F8;--surface:#fff;--surface2:#F7F8FC;
+  --border:#E3E6F0;--border2:#C8CCDA;
+  --text:#1A1D2E;--text2:#525669;--text3:#9396A8;
+  --blue:#2D5BE3;--blue-l:#EBF0FD;
+  --green:#059669;--green-l:#ECFDF5;
+  --red:#E03535;--red-l:#FEF2F2;
+  --amber:#D97706;--amber-l:#FFFBEB;
+  --purple:#7C3AED;--purple-l:#F5F3FF;
+  --zone1:#22C55E;--zone2:#84CC16;--zone3:#EAB308;
+  --zone4:#F97316;--zone5:#EF4444;--zone6:#DC2626;
+  --zone7:#B91C1C;--zone8:#7F1D1D;
+  --r:12px;--rsm:8px;
+  --sh:0 1px 4px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
+  --sh2:0 6px 20px rgba(0,0,0,.08);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.55;min-height:100vh;display:flex}
+
+/* ━━ SIDEBAR ━━ */
+.sidebar{width:220px;min-height:100vh;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto}
+.logo{padding:20px 16px 16px;border-bottom:1px solid var(--border)}
+.logo-row{display:flex;align-items:center;gap:10px}
+.logo-ic{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#2D5BE3,#7C3AED);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo-ic svg{width:18px;height:18px}
+.logo-name{font-family:'Sora',sans-serif;font-size:14.5px;font-weight:700;letter-spacing:-.3px}
+.logo-sub{font-size:9.5px;color:var(--text3);letter-spacing:.8px;text-transform:uppercase;margin-top:1px}
+.nav{flex:1;padding:12px 8px;display:flex;flex-direction:column;gap:1px}
+.nav-sec{font-size:9.5px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:var(--text3);padding:8px 8px 4px;margin-top:6px}
+.nav-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--rsm);color:var(--text2);font-size:12.5px;cursor:pointer;transition:all .13s}
+.nav-item:hover{background:var(--surface2);color:var(--text)}
+.nav-item.active{background:var(--blue-l);color:var(--blue);font-weight:500}
+.nav-item svg{width:14px;height:14px;flex-shrink:0}
+.sidebar-ft{padding:12px 8px;border-top:1px solid var(--border)}
+.user-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--rsm)}
+.av{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.un{font-size:12.5px;font-weight:500}.ur{font-size:10.5px;color:var(--text3)}
+
+/* ━━ MAIN ━━ */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);height:56px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;position:sticky;top:0;z-index:50}
+.page-title{font-family:'Sora',sans-serif;font-size:15px;font-weight:700;letter-spacing:-.3px}
+.page-sub{font-size:11px;color:var(--text3);margin-top:1px}
+.topbar-r{display:flex;align-items:center;gap:8px}
+.btn{padding:7px 14px;border-radius:var(--rsm);border:1px solid var(--border);background:var(--surface2);font-size:12px;font-family:'DM Sans',sans-serif;cursor:pointer;color:var(--text2);transition:all .13s;display:flex;align-items:center;gap:5px}
+.btn:hover{border-color:var(--border2);color:var(--text);background:var(--border)}
+.btn-primary{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:500}
+.btn-primary:hover{background:#2248C7;border-color:#2248C7;color:#fff}
+.btn svg{width:13px;height:13px}
+.content{flex:1;padding:20px 24px;display:flex;flex-direction:column;gap:16px;overflow-y:auto}
+
+/* ━━ SECTION HEADERS ━━ */
+.section-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
+.section-title{font-size:13px;font-weight:600;letter-spacing:-.1px;display:flex;align-items:center;gap:7px}
+.section-title::before{content:'';width:3px;height:14px;border-radius:2px;background:var(--blue);display:block}
+.section-sub{font-size:11px;color:var(--text3)}
+
+/* ━━ CARDS ━━ */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
+.card-hd{padding:16px 18px 0;display:flex;align-items:flex-start;justify-content:space-between}
+.card-title{font-size:13px;font-weight:600}
+.card-sub{font-size:11px;color:var(--text3);margin-top:1px}
+.card-body{padding:14px 18px 18px}
+.card-actions{display:flex;gap:5px}
+
+/* ━━ KPI ROW ━━ */
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px;box-shadow:var(--sh);position:relative;overflow:hidden}
+.kpi::after{content:'';position:absolute;top:0;left:0;right:0;height:2.5px;border-radius:var(--r) var(--r) 0 0}
+.kpi.blue::after{background:var(--blue)}.kpi.green::after{background:var(--green)}.kpi.amber::after{background:var(--amber)}.kpi.purple::after{background:var(--purple)}
+.kpi-lbl{font-size:11px;font-weight:500;color:var(--text2);margin-bottom:10px}
+.kpi-val{font-family:'DM Mono',monospace;font-size:22px;font-weight:500;letter-spacing:-1px;line-height:1;margin-bottom:6px}
+.kpi-note{font-size:11px;color:var(--text3)}
+.kpi-badge{display:inline-flex;align-items:center;font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:4px;margin-right:4px}
+.badge-blue{background:var(--blue-l);color:var(--blue)}.badge-green{background:var(--green-l);color:var(--green)}.badge-amber{background:var(--amber-l);color:var(--amber)}
+
+/* ━━ CALCULATOR ━━ */
+.calc-grid{display:grid;grid-template-columns:340px 1fr;gap:14px;align-items:start}
+.calc-form{display:flex;flex-direction:column;gap:12px}
+.form-row{display:flex;flex-direction:column;gap:5px}
+.form-label{font-size:11.5px;font-weight:500;color:var(--text2)}
+.form-row-inline{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+select,input[type=number],input[type=text]{
+  width:100%;padding:8px 11px;border-radius:var(--rsm);border:1px solid var(--border);
+  font-size:13px;font-family:'DM Sans',sans-serif;color:var(--text);background:var(--surface);
+  outline:none;transition:border .13s;appearance:none;-webkit-appearance:none;
+}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%239396A8' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px}
+select:focus,input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(45,91,227,.1)}
+input[type=range]{width:100%;height:4px;border-radius:2px;background:var(--border);outline:none;border:none;padding:0;cursor:pointer;accent-color:var(--blue)}
+.slider-row{display:flex;align-items:center;gap:10px}
+.slider-val{font-family:'DM Mono',monospace;font-size:12px;font-weight:500;color:var(--blue);min-width:50px;text-align:right}
+
+.calc-result{background:linear-gradient(135deg,#2D5BE3,#7C3AED);border-radius:var(--r);padding:24px;color:#fff;display:flex;flex-direction:column;gap:16px}
+.result-label{font-size:12px;opacity:.75;font-weight:500;letter-spacing:.3px;text-transform:uppercase}
+.result-price{font-family:'DM Mono',monospace;font-size:52px;font-weight:500;letter-spacing:-3px;line-height:1;margin-top:4px}
+.result-price span{font-size:24px;opacity:.7;vertical-align:top;margin-top:6px;display:inline-block;font-weight:300}
+.result-breakdown{display:flex;flex-direction:column;gap:6px;border-top:1px solid rgba(255,255,255,.2);padding-top:14px}
+.result-row{display:flex;justify-content:space-between;font-size:12px;opacity:.85}
+.result-row.total{opacity:1;font-weight:600;font-size:13px;border-top:1px solid rgba(255,255,255,.2);padding-top:8px;margin-top:2px}
+.result-row .mono{font-family:'DM Mono',monospace}
+.result-zone{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.18);padding:4px 12px;border-radius:20px;font-size:12px;font-weight:600;align-self:flex-start}
+.result-zones-compare{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}
+.rz-item{background:rgba(255,255,255,.1);border-radius:6px;padding:8px;text-align:center;transition:background .13s}
+.rz-item:hover{background:rgba(255,255,255,.2)}
+.rz-item.active{background:rgba(255,255,255,.3);box-shadow:0 0 0 1.5px rgba(255,255,255,.6)}
+.rz-zone{font-size:9.5px;opacity:.7;text-transform:uppercase;letter-spacing:.5px}
+.rz-price{font-family:'DM Mono',monospace;font-size:14px;font-weight:600;margin-top:2px}
+
+/* ━━ PRICE TABLE ━━ */
+.table-wrap{overflow-x:auto;border-radius:var(--rsm)}
+table{width:100%;border-collapse:collapse;min-width:700px}
+thead th{
+  font-size:10px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;
+  color:var(--text3);padding:9px 12px;text-align:center;
+  border-bottom:1px solid var(--border);background:var(--surface2);white-space:nowrap;
+  position:sticky;top:0;z-index:2;
+}
+thead th:first-child{text-align:left;position:sticky;left:0;z-index:3;background:var(--surface2)}
+tbody tr{border-bottom:1px solid var(--border);transition:background .12s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:#F0F4FF}
+tbody td{padding:9px 12px;font-size:12px;text-align:center;vertical-align:middle}
+tbody td:first-child{
+  text-align:left;font-weight:600;font-size:11.5px;
+  position:sticky;left:0;background:var(--surface);z-index:1;
+  border-right:1px solid var(--border);
+}
+tbody tr:hover td:first-child{background:#F0F4FF}
+.price-cell{font-family:'DM Mono',monospace;font-size:12px;border-radius:4px;padding:3px 6px;display:inline-block;transition:all .13s;cursor:default}
+.price-cell:hover{transform:scale(1.05)}
+.zone-label{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600}
+.highlighted-cell{outline:2px solid var(--blue);outline-offset:-1px;border-radius:4px;background:var(--blue-l)!important;color:var(--blue)!important;font-weight:700!important}
+
+/* ━━ PRICE CHART ━━ */
+.charts-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+/* ━━ ORDER TABLE ━━ */
+.filter-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.filter-chip{padding:5px 12px;border-radius:20px;border:1px solid var(--border);background:var(--surface);font-size:11.5px;cursor:pointer;color:var(--text2);transition:all .13s;font-weight:500}
+.filter-chip:hover{border-color:var(--border2)}
+.filter-chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.search-box{flex:1;min-width:160px;max-width:260px;position:relative}
+.search-box input{padding-left:30px}
+.search-box svg{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--text3);width:13px;height:13px}
+.tbl-main{width:100%;border-collapse:collapse}
+.tbl-main thead th{
+  font-size:10px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;
+  color:var(--text3);padding:8px 12px;text-align:left;
+  border-bottom:1px solid var(--border);background:var(--surface2);white-space:nowrap;
+}
+.tbl-main tbody tr{border-bottom:1px solid var(--border);transition:background .12s}
+.tbl-main tbody tr:last-child{border-bottom:none}
+.tbl-main tbody tr:hover{background:var(--surface2)}
+.tbl-main tbody td{padding:8px 12px;font-size:12px;vertical-align:middle;white-space:nowrap}
+.mono{font-family:'DM Mono',monospace;font-size:11.5px}
+.carrier-badge{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:4px}
+.cb-gofo{background:#EBF0FD;color:#2D5BE3}.cb-swiftx{background:#ECFDF5;color:#059669}.cb-speedx{background:#F5F3FF;color:#7C3AED}.cb-other{background:var(--surface2);color:var(--text2)}
+.zone-pill{display:inline-flex;font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;color:#fff}
+.zp1{background:#22C55E}.zp2{background:#84CC16}.zp3{background:#F59E0B}.zp4{background:#F97316}
+.zp5{background:#EF4444}.zp6{background:#DC2626}.zp7{background:#B91C1C}.zp8{background:#7F1D1D}
+.zpu{background:#6B7280}
+.status-dot{display:inline-flex;align-items:center;gap:4px;font-size:11px}
+.status-dot::before{content:'';width:6px;height:6px;border-radius:50%;background:#059669}
+
+/* ━━ TABS ━━ */
+.main-tabs{display:flex;gap:0;border-bottom:1px solid var(--border);background:var(--surface);padding:0 24px;flex-shrink:0}
+.main-tab{padding:12px 16px;font-size:13px;font-weight:500;color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;transition:all .13s;display:flex;align-items:center;gap:6px;margin-bottom:-1px}
+.main-tab:hover{color:var(--text)}
+.main-tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+.main-tab svg{width:14px;height:14px}
+.tab-panel{display:none}.tab-panel.active{display:flex;flex-direction:column;gap:16px}
+
+/* ━━ ADJUST MODAL ━━ */
+.adjust-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.adjust-item{display:flex;flex-direction:column;gap:4px}
+.adj-label{font-size:10.5px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px}
+.adj-input-wrap{display:flex;align-items:center;gap:0;border:1px solid var(--border);border-radius:var(--rsm);overflow:hidden;background:var(--surface)}
+.adj-btn{width:28px;height:32px;display:flex;align-items:center;justify-content:center;background:var(--surface2);cursor:pointer;font-size:16px;color:var(--text2);transition:background .12s;flex-shrink:0;border:none;font-family:inherit}
+.adj-btn:hover{background:var(--border);color:var(--text)}
+.adj-val{flex:1;text-align:center;font-family:'DM Mono',monospace;font-size:13px;padding:4px 2px;border:none;outline:none;background:transparent;color:var(--text)}
+.markup-note{font-size:11px;color:var(--text3);background:var(--amber-l);border-left:3px solid var(--amber);padding:8px 12px;border-radius:0 var(--rsm) var(--rsm) 0;margin-top:4px}
+
+/* ━━ ANIM ━━ */
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.tab-panel.active{animation:fadeIn .25s ease}
+.content::-webkit-scrollbar{width:5px}.content::-webkit-scrollbar-track{background:transparent}.content::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- ═══ SIDEBAR ═══ -->
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-row">
+      <div class="logo-ic">
+        <svg fill="none" viewBox="0 0 18 18" stroke="white" stroke-width="2" stroke-linecap="round"><path d="M2 13L5 9l3 2 3-5 3 2"/><rect x="1" y="1" width="16" height="16" rx="2" stroke-width="1.5"/></svg>
+      </div>
+      <div><div class="logo-name">GOFO 价卡</div><div class="logo-sub">测算看板</div></div>
+    </div>
+  </div>
+  <nav class="nav">
+    <div class="nav-sec">功能</div>
+    <div class="nav-item active" onclick="switchTab('calc',this)">
+      <svg fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M5 8h6M8 5v6"/></svg> 运费测算
+    </div>
+    <div class="nav-item" onclick="switchTab('table',this)">
+      <svg fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8"><path d="M2 4h12M2 8h12M2 12h12M5 2v12M11 2v12"/></svg> 完整价卡
+    </div>
+    <div class="nav-item" onclick="switchTab('orders',this)">
+      <svg fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8"><path d="M3 3h10l-1 8H4L3 3z"/><circle cx="6" cy="14" r="1"/><circle cx="11" cy="14" r="1"/></svg> 订单明细
+    </div>
+    <div class="nav-item" onclick="switchTab('chart',this)">
+      <svg fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8"><path d="M2 12L5 8l3 2 3-5 3 1"/><path d="M2 2v12h12"/></svg> 价格图表
+    </div>
+    <div class="nav-sec">设置</div>
+    <div class="nav-item" onclick="switchTab('adjust',this)">
+      <svg fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.2 3.2l1.4 1.4M11.4 11.4l1.4 1.4M11.4 3.2l-1.4 1.4M3.2 11.4l1.4 1.4"/></svg> 价格调节
+    </div>
+  </nav>
+  <div class="sidebar-ft">
+    <div class="user-row">
+      <div class="av">G</div>
+      <div><div class="un">GOFO Standard</div><div class="ur">CA 90066 发货</div></div>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══ MAIN ═══ -->
+<main class="main">
+  <header class="topbar">
+    <div>
+      <div class="page-title">GOFO Standard 价卡测算</div>
+      <div class="page-sub">始发地：CA 90066 · Zone 1–8 · oz / lb 双档计费</div>
+    </div>
+    <div class="topbar-r">
+      <button class="btn" onclick="exportExcel()">
+        <svg fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M3 12h10" stroke-linecap="round"/></svg>
+        导出 Excel
+      </button>
+      <button class="btn btn-primary" onclick="switchTab('calc',document.querySelector('.nav-item'))">
+        <svg fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M5 8h6M8 5v6"/></svg>
+        快速测算
+      </button>
+    </div>
+  </header>
+
+  <!-- TABS -->
+  <div class="main-tabs">
+    <div class="main-tab active" id="tab-calc" onclick="switchTab('calc',this)">
+      <svg fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M5 8h6M8 5v6"/></svg>
+      运费测算
+    </div>
+    <div class="main-tab" id="tab-table" onclick="switchTab('table',this)">
+      <svg fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8"><path d="M2 4h12M2 8h12M2 12h12M5 2v12M11 2v12"/></svg>
+      完整价卡
+    </div>
+    <div class="main-tab" id="tab-orders" onclick="switchTab('orders',this)">
+      <svg fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8"><path d="M3 3h10l-1 8H4L3 3z"/><circle cx="6" cy="14" r="1"/><circle cx="11" cy="14" r="1"/></svg>
+      订单明细
+    </div>
+    <div class="main-tab" id="tab-chart" onclick="switchTab('chart',this)">
+      <svg fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8"><path d="M2 12L5 8l3 2 3-5 3 1"/><path d="M2 2v12h12"/></svg>
+      价格图表
+    </div>
+    <div class="main-tab" id="tab-adjust" onclick="switchTab('adjust',this)">
+      <svg fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2"/></svg>
+      价格调节
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- ═══ KPI ═══ -->
+    <div class="kpi-row">
+      <div class="kpi blue">
+        <div class="kpi-lbl">最低运费（Zone 1）</div>
+        <div class="kpi-val">$1.86</div>
+        <div class="kpi-note"><span class="kpi-badge badge-blue">1oz</span>本地 CA 起步价</div>
+      </div>
+      <div class="kpi green">
+        <div class="kpi-lbl">Zone 8 基础价</div>
+        <div class="kpi-val">$2.62</div>
+        <div class="kpi-note"><span class="kpi-badge badge-green">1oz</span>最远距离·含PR</div>
+      </div>
+      <div class="kpi amber">
+        <div class="kpi-lbl">PR 特殊费率</div>
+        <div class="kpi-val">$4.04</div>
+        <div class="kpi-note"><span class="kpi-badge badge-amber">起步</span>波多黎各专属</div>
+      </div>
+      <div class="kpi purple">
+        <div class="kpi-lbl">16lb 最高运费</div>
+        <div class="kpi-val">$10.87</div>
+        <div class="kpi-note" style="color:var(--purple)">Zone 8 · 16磅上限</div>
+      </div>
+    </div>
+
+    <!-- ═══ TAB: 测算 ═══ -->
+    <div class="tab-panel active" id="panel-calc">
+      <div class="card">
+        <div class="card-hd"><div><div class="card-title">⚡ 运费即时测算</div><div class="card-sub">输入包裹参数，实时计算 GOFO Standard 运费</div></div></div>
+        <div class="card-body">
+          <div class="calc-grid">
+            <div class="calc-form">
+              <div class="form-row">
+                <div class="form-label">Zone 分区</div>
+                <select id="calcZone" onchange="calcPrice()">
+                  <option value="1">Zone 1 — 本地（0–50 miles）</option>
+                  <option value="2">Zone 2 — 近区（50–150 miles）</option>
+                  <option value="3">Zone 3 — 150–300 miles</option>
+                  <option value="4">Zone 4 — 300–600 miles</option>
+                  <option value="5">Zone 5 — 600–1000 miles</option>
+                  <option value="6" selected>Zone 6 — 1000–1400 miles</option>
+                  <option value="7">Zone 7 — 1400–1800 miles</option>
+                  <option value="8">Zone 8 — 1800+ miles（含PR）</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <div class="form-label">计重单位</div>
+                <select id="calcUnit" onchange="calcPrice()">
+                  <option value="oz">盎司 oz（1–16oz，轻小件）</option>
+                  <option value="lb">磅 lb（1–16lb，重件）</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <div class="form-label">重量：<span id="weightLabel">6 oz</span></div>
+                <div class="slider-row">
+                  <input type="range" id="calcWeight" min="1" max="16" value="6" step="1" oninput="updateWeight();calcPrice()">
+                  <span class="slider-val" id="weightSliderVal">6</span>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-label">加价率（利润 / 报价）</div>
+                <div class="slider-row">
+                  <input type="range" id="markupRate" min="0" max="50" value="0" step="1" oninput="calcPrice()">
+                  <span class="slider-val" id="markupLabel">+0%</span>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-label">批量件数（批量估算）</div>
+                <div class="slider-row">
+                  <input type="range" id="calcQty" min="1" max="1000" value="100" step="1" oninput="calcPrice()">
+                  <span class="slider-val" id="qtyLabel">100</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="calc-result" id="calcResult">
+              <div>
+                <div class="result-label">GOFO Standard 运费</div>
+                <div class="result-price"><span>$</span><span id="resultPrice">2.59</span></div>
+                <div style="font-size:11px;opacity:.6;margin-top:4px" id="resultNote">Zone 6 · 6oz · 原价</div>
+              </div>
+              <div class="result-breakdown">
+                <div class="result-row"><span>基础价（1oz）</span><span class="mono" id="rb-base">$2.44</span></div>
+                <div class="result-row"><span>重量增费（5oz × 增幅）</span><span class="mono" id="rb-weight">+$0.15</span></div>
+                <div class="result-row"><span>加价金额</span><span class="mono" id="rb-markup">+$0.00</span></div>
+                <div class="result-row total"><span>报价</span><span class="mono" id="rb-total">$2.59</span></div>
+                <div class="result-row"><span>× <span id="rb-qty">100</span> 件批量合计</span><span class="mono" id="rb-batch">$259.00</span></div>
+              </div>
+              <div>
+                <div class="result-label" style="margin-bottom:8px">全 Zone 对比（同重量）</div>
+                <div class="result-zones-compare" id="zoneCompare"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ TAB: 价卡 ═══ -->
+    <div class="tab-panel" id="panel-table">
+      <div class="card">
+        <div class="card-hd">
+          <div><div class="card-title">GOFO Standard 价卡 — 第一部分（1oz–16oz）</div><div class="card-sub">始发地 CA 90066 · 单位 USD</div></div>
+          <div class="card-actions">
+            <select id="tableHighlightZone" style="width:auto;font-size:11.5px;padding:5px 28px 5px 10px" onchange="buildTables()">
+              <option value="">高亮 Zone</option>
+              <option value="1">Zone 1</option><option value="2">Zone 2</option>
+              <option value="3">Zone 3</option><option value="4">Zone 4</option>
+              <option value="5">Zone 5</option><option value="6">Zone 6</option>
+              <option value="7">Zone 7</option><option value="8">Zone 8</option>
+            </select>
+            <select id="tableHighlightCol" style="width:auto;font-size:11.5px;padding:5px 28px 5px 10px" onchange="buildTables()">
+              <option value="">高亮重量</option>
+              <option value="1">1oz</option><option value="2">2oz</option><option value="3">3oz</option><option value="4">4oz</option>
+              <option value="5">5oz</option><option value="6">6oz</option><option value="7">7oz</option><option value="8">8oz</option>
+              <option value="9">9oz</option><option value="10">10oz</option><option value="11">11oz</option><option value="12">12oz</option>
+              <option value="13">13oz</option><option value="14">14oz</option><option value="15">15oz</option><option value="16">16oz</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body" style="padding-top:8px">
+          <div class="table-wrap" id="ozTableWrap"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><div><div class="card-title">第二部分（1lb–16lb）</div><div class="card-sub">超 1lb 按整磅计费</div></div></div>
+        <div class="card-body" style="padding-top:8px">
+          <div class="table-wrap" id="lbTableWrap"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><div><div class="card-title">📌 定价规则说明</div></div></div>
+        <div class="card-body">
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px">
+            <div style="background:var(--surface2);border-radius:var(--rsm);padding:14px;border:1px solid var(--border)">
+              <div style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">oz 段增幅（每额外 1oz）</div>
+              <div style="display:flex;flex-direction:column;gap:5px">
+                <div style="display:flex;justify-content:space-between;font-size:12.5px"><span>Zone 1–4</span><span class="mono" style="color:var(--green)">+$0.02 / oz</span></div>
+                <div style="display:flex;justify-content:space-between;font-size:12.5px"><span>Zone 5–6</span><span class="mono" style="color:var(--amber)">+$0.03 / oz</span></div>
+                <div style="display:flex;justify-content:space-between;font-size:12.5px"><span>Zone 7</span><span class="mono" style="color:var(--red)">+$0.04 / oz</span></div>
+                <div style="display:flex;justify-content:space-between;font-size:12.5px"><span>Zone 8</span><span class="mono" style="color:#7F1D1D;font-weight:600">+$0.05 / oz</span></div>
+              </div>
+            </div>
+            <div style="background:var(--surface2);border-radius:var(--rsm);padding:14px;border:1px solid var(--border)">
+              <div style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">lb 段增幅（每额外 1lb）</div>
+              <div style="display:flex;flex-direction:column;gap:5px">
+                <div style="display:flex;justify-content:space-between;font-size:12.5px"><span>Zone 1</span><span class="mono" style="color:var(--green)">+$0.25 / lb</span></div>
+                <div style="display:flex;justify-content:space-between;font-size:12.5px"><span>Zone 2–3</span><span class="mono" style="color:var(--green)">+$0.28–0.30 / lb</span></div>
+                <div style="display:flex;justify-content:space-between;font-size:12.5px"><span>Zone 4–5</span><span class="mono" style="color:var(--amber)">+$0.35–0.40 / lb</span></div>
+                <div style="display:flex;justify-content:space-between;font-size:12.5px"><span>Zone 6–7</span><span class="mono" style="color:var(--red)">+$0.42–0.45 / lb</span></div>
+                <div style="display:flex;justify-content:space-between;font-size:12.5px"><span>Zone 8</span><span class="mono" style="color:#7F1D1D;font-weight:600">+$0.50 / lb</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ TAB: 订单 ═══ -->
+    <div class="tab-panel" id="panel-orders">
+      <div class="card">
+        <div class="card-hd"><div><div class="card-title">代发订单明细</div><div class="card-sub">78 单 · GOFO Standard / SwiftX Standard / SpeedX</div></div>
+          <div class="card-actions">
+            <button class="btn" onclick="exportOrdersExcel()">
+              <svg fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M3 12h10"/></svg>
+              导出订单
+            </button>
+          </div>
+        </div>
+        <div class="card-body" style="padding-top:10px">
+          <div class="filter-row">
+            <div class="search-box">
+              <svg fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8"><circle cx="7" cy="7" r="4"/><path d="M10 10l3 3"/></svg>
+              <input type="text" placeholder="搜索运单号 / 城市..." oninput="filterOrders(this.value)" id="orderSearch">
+            </div>
+            <div class="filter-chip on" onclick="filterCarrier('all',this)">全部</div>
+            <div class="filter-chip" onclick="filterCarrier('GOFO',this)">GOFO</div>
+            <div class="filter-chip" onclick="filterCarrier('SwiftX',this)">SwiftX</div>
+            <div class="filter-chip" onclick="filterCarrier('SpeedX',this)">SpeedX</div>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="tbl-main">
+              <thead><tr>
+                <th>运单号</th><th>目的地</th><th>重量(lb)</th><th>尺寸(in)</th><th>服务商</th><th>Zone</th><th>距离</th><th>运费</th><th>状态</th>
+              </tr></thead>
+              <tbody id="orderBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ TAB: 图表 ═══ -->
+    <div class="tab-panel" id="panel-chart">
+      <div class="charts-row">
+        <div class="card">
+          <div class="card-hd"><div><div class="card-title">oz 段价格曲线（Zone 1–8）</div><div class="card-sub">1–16oz · 单位 USD</div></div></div>
+          <div class="card-body"><canvas id="ozChart" height="260"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><div><div class="card-title">lb 段价格曲线（Zone 1–8）</div><div class="card-sub">1–16lb · 单位 USD</div></div></div>
+          <div class="card-body"><canvas id="lbChart" height="260"></canvas></div>
+        </div>
+      </div>
+      <div class="charts-row">
+        <div class="card">
+          <div class="card-hd"><div><div class="card-title">实际订单运费分布</div><div class="card-sub">按服务商 · 78 单样本</div></div></div>
+          <div class="card-body"><canvas id="carrierChart" height="220"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><div><div class="card-title">Zone 分布（实际订单）</div><div class="card-sub">各 Zone 订单量占比</div></div></div>
+          <div class="card-body"><canvas id="zoneChart" height="220"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ TAB: 调节 ═══ -->
+    <div class="tab-panel" id="panel-adjust">
+      <div class="card">
+        <div class="card-hd"><div><div class="card-title">⚙️ 全局价格调节</div><div class="card-sub">调节各 Zone 基础价与增幅，实时更新所有计算结果</div></div>
+          <div class="card-actions">
+            <button class="btn" onclick="resetAdjust()">重置默认</button>
+            <button class="btn btn-primary" onclick="applyAdjust()">应用并更新</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="markup-note">💡 调节说明：修改基础价（1oz 价）和 oz 增幅后，点击「应用并更新」，所有价卡与测算结果会同步更新。导出 Excel 将包含调节后的价卡数据。</div>
+          <div style="margin-top:16px">
+            <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px">Zone 基础价（1oz，USD）</div>
+            <div class="adjust-row" id="adjustBaseRow"></div>
+          </div>
+          <div style="margin-top:4px">
+            <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px">oz 增幅（每 +1oz，USD）</div>
+            <div class="adjust-row" id="adjustStepRow"></div>
+          </div>
+          <div style="margin-top:16px">
+            <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px">统一加价率（%，叠加在计算结果上）</div>
+            <div style="display:flex;align-items:center;gap:12px;max-width:400px">
+              <input type="range" id="globalMarkup" min="0" max="50" value="0" step="0.5" oninput="document.getElementById('globalMarkupVal').textContent='+'+this.value+'%';applyAdjust()">
+              <span class="slider-val" id="globalMarkupVal" style="min-width:50px">+0%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><div><div class="card-title">调节后价卡预览（oz 段）</div><div class="card-sub">实时反映上方设置</div></div></div>
+        <div class="card-body" style="padding-top:8px"><div class="table-wrap" id="previewTableWrap"></div></div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</main>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  DATA
+// ═══════════════════════════════════════════════════════
+const DEFAULT_BASE = [1.86, 2.04, 2.08, 2.16, 2.32, 2.44, 2.54, 2.62]; // Zone 1–8, 1oz
+const DEFAULT_OZ_STEP = [0.02, 0.02, 0.02, 0.02, 0.03, 0.03, 0.04, 0.05];
+const LB_BASE = [2.16, 2.34, 2.38, 2.46, 2.77, 2.89, 3.14, 3.37];
+const LB_STEP = [0.25, 0.28, 0.30, 0.35, 0.40, 0.42, 0.45, 0.50];
+const ZONE_COLORS = ['#22C55E','#84CC16','#F59E0B','#F97316','#EF4444','#DC2626','#B91C1C','#7F1D1D'];
+const ZONE_COLORS_SOFT = ['#DCFCE7','#D9F99D','#FEF9C3','#FFEDD5','#FEE2E2','#FEE2E2','#FEE2E2','#FEE2E2'];
+
+let adjBase = [...DEFAULT_BASE];
+let adjStep = [...DEFAULT_OZ_STEP];
+let globalMarkup = 0;
+
+// ── Computed price tables
+function getOzPrice(zone1idx, oz) {
+  return +(adjBase[zone1idx] + adjStep[zone1idx] * (oz - 1)).toFixed(2);
+}
+function getLbPrice(zone1idx, lb) {
+  return +(LB_BASE[zone1idx] + LB_STEP[zone1idx] * (lb - 1)).toFixed(2);
+}
+
+// ── Orders data
+const ORDERS = [
+  {id:'GFUS01051482309312',city:'LOS ANGELES, CA',wt:0.1,dims:'2.99×2.91×2.80',carrier:'GOFO',zone:1,dist:10,price:1.86,status:'已签收'},
+  {id:'GFUS01051482309120',city:'CHOCTAW, OK',wt:0.5,dims:'8.00×8.00×8.00',carrier:'GOFO',zone:6,dist:1390,price:2.54,status:'已签收'},
+  {id:'GFUS01051482310273',city:'STOCKTON, NJ',wt:0.8,dims:'10.00×10.00×5.00',carrier:'GOFO',zone:8,dist:2750,price:3.27,status:'已签收'},
+  {id:'GFUS01051482309186',city:'BUFFALO, NY',wt:0.3,dims:'4.00×3.00×2.00',carrier:'GOFO',zone:8,dist:2560,price:3.11,status:'已签收'},
+  {id:'GFUS01051482309121',city:'COLUMBUS, OH',wt:0.3,dims:'4.00×3.00×2.00',carrier:'GOFO',zone:8,dist:2090,price:3.11,status:'已签收'},
+  {id:'GFUS01051482309056',city:'TULSA, OK',wt:0.1,dims:'2.99×2.91×2.80',carrier:'GOFO',zone:6,dist:1390,price:2.46,status:'已签收'},
+  {id:'GFUS01051482308992',city:'COLUMBUS, OH',wt:0.3,dims:'4.00×3.00×2.00',carrier:'GOFO',zone:8,dist:2090,price:3.11,status:'已签收'},
+  {id:'GFUS01051309200450',city:'CHICAGO, IL',wt:0.2,dims:'2.99×2.01×0.98',carrier:'GOFO',zone:8,dist:2020,price:2.32,status:'已签收'},
+  {id:'GFUS01051309200512',city:'HARVEST, AL',wt:0.1,dims:'2.99×2.91×2.80',carrier:'GOFO',zone:8,dist:1890,price:3.11,status:'已签收'},
+  {id:'GFUS01051309201025',city:'BAY SHORE, NY',wt:0.1,dims:'2.99×2.91×2.80',carrier:'GOFO',zone:8,dist:2830,price:2.62,status:'已签收'},
+  {id:'GFUS01051309200449',city:'MOBILE, AL',wt:0.3,dims:'4.00×3.00×2.00',carrier:'GOFO',zone:8,dist:1900,price:2.47,status:'已签收'},
+  {id:'GFUS01051309199554',city:'MILWAUKEE, WI',wt:0.2,dims:'3.00×2.00×1.00',carrier:'GOFO',zone:8,dist:2090,price:2.44,status:'已签收'},
+  {id:'GFUS01051309200644',city:'GARLAND, TX',wt:0.2,dims:'2.99×2.01×0.98',carrier:'GOFO',zone:7,dist:1420,price:2.08,status:'已签收'},
+  {id:'GFUS01050778180928',city:'AGUADILLA, PR',wt:0.3,dims:'2.36×1.57×1.57',carrier:'GOFO',zone:8,dist:3200,price:4.04,status:'已签收'},
+  {id:'GFUS01050778177985',city:'BESSEMER, AL',wt:0.1,dims:'2.99×2.91×2.80',carrier:'GOFO',zone:8,dist:1860,price:2.44,status:'已签收'},
+  {id:'GFUS01050778177539',city:'TACOMA, WA',wt:0.1,dims:'2.99×2.91×2.80',carrier:'GOFO',zone:6,dist:1130,price:2.46,status:'已签收'},
+  {id:'GFUS01050602145089',city:'DAYTON, NV',wt:0.3,dims:'4.00×3.00×2.00',carrier:'GOFO',zone:4,dist:460,price:2.42,status:'已签收'},
+  {id:'GFUS01050602143744',city:'YUCAIPA, CA',wt:0.1,dims:'2.99×2.91×2.80',carrier:'GOFO',zone:2,dist:75,price:2.04,status:'已签收'},
+  {id:'GFUS01049715190464',city:'SAN JUAN, PR',wt:0.2,dims:'5.00×5.00×5.00',carrier:'GOFO',zone:8,dist:3900,price:4.04,status:'已签收'},
+  {id:'GFUS01050255822081',city:'LUBBOCK, TX',wt:0.1,dims:'2.99×2.91×2.80',carrier:'GOFO',zone:6,dist:1200,price:2.19,status:'已签收'},
+  // SwiftX
+  {id:'SWX939960000064325143',city:'Cape Coral, FL',wt:0.2,dims:'2.99×2.01×0.98',carrier:'SwiftX',zone:8,dist:2228,price:2.77,status:'已签收'},
+  {id:'SWX923460000064325144',city:'Las Vegas, NV',wt:0.3,dims:'2.36×1.57×1.57',carrier:'SwiftX',zone:3,dist:236,price:2.08,status:'已签收'},
+  {id:'SWX084090000064325141',city:'Tampa, FL',wt:0.1,dims:'2.99×2.91×2.80',carrier:'SwiftX',zone:8,dist:2163,price:2.72,status:'已签收'},
+  {id:'SWX166110000063735129',city:'Santa Ana, CA',wt:0.8,dims:'10.00×8.00×7.00',carrier:'SwiftX',zone:1,dist:37,price:2.16,status:'已签收'},
+  {id:'SWX423850000063735135',city:'Laguna Hills, CA',wt:0.1,dims:'2.99×2.91×2.80',carrier:'SwiftX',zone:2,dist:50,price:1.97,status:'已签收'},
+  {id:'SWX129580000063735137',city:'Newark, NJ',wt:0.2,dims:'2.99×2.01×0.98',carrier:'SwiftX',zone:8,dist:2453,price:2.77,status:'已签收'},
+  {id:'SWX806760000062417352',city:'Homestead, FL',wt:0.1,dims:'2.99×2.91×2.80',carrier:'SwiftX',zone:8,dist:2341,price:2.72,status:'已签收'},
+  {id:'SWX593200000060192828',city:'Sacramento, CA',wt:0.1,dims:'2.99×2.91×2.80',carrier:'SwiftX',zone:4,dist:359,price:2.05,status:'已签收'},
+  {id:'SWX756030000057404297',city:'Phoenix, AZ',wt:0.8,dims:'10.00×10.00×5.00',carrier:'SwiftX',zone:4,dist:369,price:2.31,status:'已签收'},
+  {id:'SWX272130000056928724',city:'Riverdale, GA',wt:0.2,dims:'7.87×3.94×1.18',carrier:'SwiftX',zone:8,dist:1948,price:2.77,status:'已签收'},
+  // SpeedX from 实拍订单
+  {id:'PO-07405264036470500',city:'THREE FORKS, MT',wt:0.1,dims:'2.99×2.91×2.80',carrier:'SpeedX',zone:6,dist:877,price:2.97,status:'已签收'},
+  {id:'PO-06985960909488299',city:'JACKSONVILLE, FL',wt:0.2,dims:'2.99×2.01×0.98',carrier:'SpeedX',zone:8,dist:2158,price:2.97,status:'已签收'},
+  {id:'PO-07218522255991428',city:'KNOXVILLE, TN',wt:0.1,dims:'2.99×2.91×2.80',carrier:'SpeedX',zone:8,dist:1948,price:2.97,status:'已签收'},
+];
+
+// ═══════════════════════════════════════════════════════
+//  TAB SWITCH
+// ═══════════════════════════════════════════════════════
+let activeTab = 'calc';
+function switchTab(tab, el) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.main-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('panel-' + tab).classList.add('active');
+  const tabEl = document.getElementById('tab-' + tab);
+  if (tabEl) tabEl.classList.add('active');
+  activeTab = tab;
+  if (tab === 'chart') renderCharts();
+  if (tab === 'orders') renderOrders(ORDERS);
+  if (tab === 'table') buildTables();
+  if (tab === 'adjust') buildAdjustUI();
+}
+
+// ═══════════════════════════════════════════════════════
+//  CALCULATOR
+// ═══════════════════════════════════════════════════════
+function updateWeight() {
+  const unit = document.getElementById('calcUnit').value;
+  const w = document.getElementById('calcWeight').value;
+  document.getElementById('weightLabel').textContent = w + ' ' + unit;
+  document.getElementById('weightSliderVal').textContent = w;
+}
+
+function calcPrice() {
+  const zone = parseInt(document.getElementById('calcZone').value);
+  const unit = document.getElementById('calcUnit').value;
+  const w = parseInt(document.getElementById('calcWeight').value);
+  const markupPct = parseInt(document.getElementById('markupRate').value);
+  const qty = parseInt(document.getElementById('calcQty').value);
+  const zi = zone - 1;
+
+  document.getElementById('markupLabel').textContent = '+' + markupPct + '%';
+  document.getElementById('qtyLabel').textContent = qty.toLocaleString();
+  document.getElementById('weightSliderVal').textContent = w;
+  document.getElementById('weightLabel').textContent = w + ' ' + unit;
+
+  let base, weightFee, rawPrice;
+  if (unit === 'oz') {
+    base = adjBase[zi];
+    weightFee = +(adjStep[zi] * (w - 1)).toFixed(2);
+    rawPrice = getOzPrice(zi, w);
+  } else {
+    base = LB_BASE[zi];
+    weightFee = +(LB_STEP[zi] * (w - 1)).toFixed(2);
+    rawPrice = getLbPrice(zi, w);
+  }
+  const markup = +(rawPrice * markupPct / 100).toFixed(2);
+  const total = +(rawPrice + markup).toFixed(2);
+  const batch = +(total * qty).toFixed(2);
+
+  document.getElementById('resultPrice').textContent = total.toFixed(2);
+  document.getElementById('resultNote').textContent = 'Zone ' + zone + ' · ' + w + unit + (markupPct > 0 ? ' · +' + markupPct + '% 加价' : ' · 原价');
+  document.getElementById('rb-base').textContent = '$' + base.toFixed(2);
+  document.getElementById('rb-weight').textContent = '+$' + weightFee.toFixed(2);
+  document.getElementById('rb-markup').textContent = '+$' + markup.toFixed(2);
+  document.getElementById('rb-total').textContent = '$' + total.toFixed(2);
+  document.getElementById('rb-qty').textContent = qty.toLocaleString();
+  document.getElementById('rb-batch').textContent = '$' + batch.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+
+  // zone compare
+  const wrap = document.getElementById('zoneCompare');
+  wrap.innerHTML = '';
+  for (let z = 1; z <= 8; z++) {
+    let p = unit === 'oz' ? getOzPrice(z-1, w) : getLbPrice(z-1, w);
+    const pt = +(p * (1 + markupPct/100)).toFixed(2);
+    const item = document.createElement('div');
+    item.className = 'rz-item' + (z === zone ? ' active' : '');
+    item.innerHTML = '<div class="rz-zone">Z' + z + '</div><div class="rz-price">$' + pt.toFixed(2) + '</div>';
+    wrap.appendChild(item);
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  PRICE TABLES
+// ═══════════════════════════════════════════════════════
+function buildTables() {
+  const hlZone = parseInt(document.getElementById('tableHighlightZone')?.value || 0);
+  const hlCol = parseInt(document.getElementById('tableHighlightCol')?.value || 0);
+  renderPriceTable('ozTableWrap', 'oz', hlZone, hlCol);
+  renderPriceTable('lbTableWrap', 'lb', hlZone, hlCol);
+}
+
+function renderPriceTable(wrapperId, unit, hlZone, hlCol) {
+  const wrap = document.getElementById(wrapperId);
+  if (!wrap) return;
+  const cols = Array.from({length:16}, (_,i) => i+1);
+  const zoneNames = ['Zone 1','Zone 2','Zone 3','Zone 4','Zone 5','Zone 6','Zone 7','Zone 8'];
+  let html = '<table><thead><tr><th>Zone</th>';
+  cols.forEach(c => {
+    html += '<th>' + c + (unit==='oz'?'oz':'lb') + '</th>';
+  });
+  html += '</tr></thead><tbody>';
+  for (let z = 1; z <= 8; z++) {
+    const zi = z - 1;
+    const isHlRow = hlZone === z;
+    html += '<tr><td><span class="zone-label" style="background:' + ZONE_COLORS_SOFT[zi] + ';color:' + ZONE_COLORS[zi] + '">' + zoneNames[zi] + '</span></td>';
+    cols.forEach(c => {
+      const price = unit==='oz' ? getOzPrice(zi, c) : getLbPrice(zi, c);
+      const isHlCell = (isHlRow && hlCol === c) || (!hlZone && hlCol === c && !hlZone);
+      const isRowHl = isHlRow && !hlCol;
+      const isColHl = hlCol === c && !hlZone;
+      let cellClass = 'price-cell';
+      let style = 'color:' + ZONE_COLORS[zi];
+      if (isHlRow && hlCol === c) cellClass += ' highlighted-cell';
+      else if (isRowHl || isColHl) style += ';background:' + ZONE_COLORS_SOFT[zi] + ';border-radius:4px;padding:3px 6px';
+      html += '<td><span class="' + cellClass + '" style="' + style + '">$' + price.toFixed(2) + '</span></td>';
+    });
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════════
+//  ORDERS
+// ═══════════════════════════════════════════════════════
+let carrierFilter = 'all';
+let searchFilter = '';
+
+function renderOrders(orders) {
+  const tbody = document.getElementById('orderBody');
+  if (!tbody) return;
+  const zpClasses = ['','zp1','zp2','zp3','zp4','zp5','zp6','zp7','zp8'];
+  const cbClasses = {GOFO:'cb-gofo',SwiftX:'cb-swiftx',SpeedX:'cb-speedx'};
+  tbody.innerHTML = orders.map(o => {
+    const zp = o.zone >= 1 && o.zone <= 8 ? zpClasses[o.zone] : 'zpu';
+    const zpLabel = o.zone >= 1 && o.zone <= 8 ? 'Z'+o.zone : '?';
+    const cb = cbClasses[o.carrier] || 'cb-other';
+    return `<tr>
+      <td class="mono" style="max-width:160px;overflow:hidden;text-overflow:ellipsis">${o.id}</td>
+      <td style="font-size:11.5px">${o.city}</td>
+      <td class="mono">${o.wt} lb</td>
+      <td class="mono" style="font-size:10.5px">${o.dims}</td>
+      <td><span class="carrier-badge ${cb}">${o.carrier}</span></td>
+      <td><span class="zone-pill ${zp}">${zpLabel}</span></td>
+      <td class="mono">${o.dist.toLocaleString()} mi</td>
+      <td class="mono" style="color:var(--blue);font-weight:500">$${o.price.toFixed(2)}</td>
+      <td><span class="status-dot">${o.status}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function filterCarrier(c, el) {
+  carrierFilter = c;
+  document.querySelectorAll('.filter-chip').forEach(ch => ch.classList.remove('on'));
+  el.classList.add('on');
+  applyOrderFilters();
+}
+
+function filterOrders(q) {
+  searchFilter = q.toLowerCase();
+  applyOrderFilters();
+}
+
+function applyOrderFilters() {
+  let filtered = ORDERS;
+  if (carrierFilter !== 'all') filtered = filtered.filter(o => o.carrier === carrierFilter);
+  if (searchFilter) filtered = filtered.filter(o => o.id.toLowerCase().includes(searchFilter) || o.city.toLowerCase().includes(searchFilter));
+  renderOrders(filtered);
+}
+
+// ═══════════════════════════════════════════════════════
+//  CHARTS
+// ═══════════════════════════════════════════════════════
+let chartsBuilt = false;
+function renderCharts() {
+  if (chartsBuilt) return;
+  chartsBuilt = true;
+  const weights = Array.from({length:16}, (_,i) => i+1);
+  const ZONE_CHART_COLORS = ['#22C55E','#84CC16','#F59E0B','#F97316','#EF4444','#DC2626','#B91C1C','#7F1D1D'];
+
+  const chartDefaults = {
+    responsive: true, maintainAspectRatio: true,
+    plugins: {
+      legend: {labels:{font:{family:'DM Sans',size:11},color:'#525669',boxWidth:10,boxHeight:10,padding:12,usePointStyle:true}},
+      tooltip: {backgroundColor:'#1A1D2E',titleFont:{family:'DM Sans',size:12},bodyFont:{family:'DM Mono',size:12},padding:10,cornerRadius:8}
+    },
+    scales: {
+      x:{grid:{display:false},ticks:{font:{family:'DM Sans',size:10.5},color:'#9396A8'},border:{display:false}},
+      y:{grid:{color:'#E3E6F0'},ticks:{font:{family:'DM Mono',size:10.5},color:'#9396A8',callback:v=>'$'+v},border:{display:false,dash:[3,3]}}
+    }
+  };
+
+  // oz chart
+  new Chart(document.getElementById('ozChart').getContext('2d'), {
+    type:'line',
+    data:{
+      labels: weights.map(w=>w+'oz'),
+      datasets: Array.from({length:8},(_,zi)=>({
+        label:'Zone '+(zi+1),
+        data: weights.map(w=>getOzPrice(zi,w)),
+        borderColor: ZONE_CHART_COLORS[zi],
+        backgroundColor: ZONE_CHART_COLORS[zi]+'20',
+        borderWidth:2, pointRadius:3, pointBackgroundColor:ZONE_CHART_COLORS[zi],
+        pointBorderColor:'#fff', pointBorderWidth:1.5, tension:0.3, fill:false
+      }))
+    },
+    options:{...chartDefaults,interaction:{intersect:false,mode:'index'}}
+  });
+
+  // lb chart
+  new Chart(document.getElementById('lbChart').getContext('2d'), {
+    type:'line',
+    data:{
+      labels: weights.map(w=>w+'lb'),
+      datasets: Array.from({length:8},(_,zi)=>({
+        label:'Zone '+(zi+1),
+        data: weights.map(w=>getLbPrice(zi,w)),
+        borderColor: ZONE_CHART_COLORS[zi],
+        borderWidth:2, pointRadius:2.5, pointBackgroundColor:ZONE_CHART_COLORS[zi],
+        pointBorderColor:'#fff', pointBorderWidth:1.5, tension:0.3, fill:false
+      }))
+    },
+    options:{...chartDefaults,interaction:{intersect:false,mode:'index'}}
+  });
+
+  // carrier bar chart
+  const byCarrier = {};
+  ORDERS.forEach(o => { byCarrier[o.carrier] = byCarrier[o.carrier]||[]; byCarrier[o.carrier].push(o.price); });
+  const carriers = Object.keys(byCarrier);
+  new Chart(document.getElementById('carrierChart').getContext('2d'), {
+    type:'bar',
+    data:{
+      labels: carriers,
+      datasets:[{
+        label:'平均运费 ($)',
+        data: carriers.map(c=>+(byCarrier[c].reduce((s,v)=>s+v,0)/byCarrier[c].length).toFixed(3)),
+        backgroundColor:['#2D5BE3','#059669','#7C3AED'],
+        borderRadius:6,borderWidth:0
+      },{
+        label:'订单数量',
+        data: carriers.map(c=>byCarrier[c].length),
+        backgroundColor:['#2D5BE344','#05966944','#7C3AED44'],
+        borderRadius:6,borderWidth:0,
+        yAxisID:'y1'
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:true,
+      plugins:{legend:{labels:{font:{family:'DM Sans',size:11},color:'#525669',boxWidth:10,padding:12,usePointStyle:true}}},
+      scales:{
+        x:{grid:{display:false},ticks:{font:{family:'DM Sans',size:11},color:'#9396A8'},border:{display:false}},
+        y:{grid:{color:'#E3E6F0'},ticks:{font:{family:'DM Mono',size:10.5},color:'#9396A8',callback:v=>'$'+v},border:{display:false,dash:[3,3]}},
+        y1:{position:'right',grid:{display:false},ticks:{font:{family:'DM Mono',size:10.5},color:'#059669'},border:{display:false}}
+      }
+    }
+  });
+
+  // zone donut
+  const zoneCounts = Array(9).fill(0);
+  ORDERS.forEach(o => { if(o.zone>=1&&o.zone<=8) zoneCounts[o.zone]++; else zoneCounts[0]++; });
+  new Chart(document.getElementById('zoneChart').getContext('2d'), {
+    type:'doughnut',
+    data:{
+      labels:['Zone 1','Zone 2','Zone 3','Zone 4','Zone 5','Zone 6','Zone 7','Zone 8','未知'],
+      datasets:[{data:[zoneCounts[1],zoneCounts[2],zoneCounts[3],zoneCounts[4],zoneCounts[5],zoneCounts[6],zoneCounts[7],zoneCounts[8],zoneCounts[0]],
+        backgroundColor:[...ZONE_CHART_COLORS,'#9CA3AF'],borderWidth:2,borderColor:'#fff',hoverOffset:4
+      }]
+    },
+    options:{cutout:'65%',plugins:{legend:{position:'right',labels:{font:{family:'DM Sans',size:11},color:'#525669',boxWidth:10,padding:8,usePointStyle:true}}}}
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  ADJUST UI
+// ═══════════════════════════════════════════════════════
+function buildAdjustUI() {
+  const baseRow = document.getElementById('adjustBaseRow');
+  const stepRow = document.getElementById('adjustStepRow');
+  if (!baseRow || !stepRow) return;
+  baseRow.innerHTML = Array.from({length:8},(_,i)=>`
+    <div class="adjust-item">
+      <div class="adj-label" style="color:${ZONE_COLORS[i]}">Zone ${i+1}</div>
+      <div class="adj-input-wrap">
+        <button class="adj-btn" onclick="adjChange('base',${i},-0.01)">−</button>
+        <input class="adj-val" id="adj-base-${i}" type="number" step="0.01" min="0.5" max="10" value="${adjBase[i].toFixed(2)}">
+        <button class="adj-btn" onclick="adjChange('base',${i},0.01)">+</button>
+      </div>
+    </div>`).join('');
+  stepRow.innerHTML = Array.from({length:8},(_,i)=>`
+    <div class="adjust-item">
+      <div class="adj-label" style="color:${ZONE_COLORS[i]}">Zone ${i+1}</div>
+      <div class="adj-input-wrap">
+        <button class="adj-btn" onclick="adjChange('step',${i},-0.01)">−</button>
+        <input class="adj-val" id="adj-step-${i}" type="number" step="0.01" min="0" max="1" value="${adjStep[i].toFixed(2)}">
+        <button class="adj-btn" onclick="adjChange('step',${i},0.01)">+</button>
+      </div>
+    </div>`).join('');
+  renderPreviewTable();
+}
+
+function adjChange(type, zi, delta) {
+  const el = document.getElementById('adj-' + type + '-' + zi);
+  let v = parseFloat(el.value) + delta;
+  v = Math.max(0, +v.toFixed(2));
+  el.value = v.toFixed(2);
+}
+
+function applyAdjust() {
+  for (let i=0;i<8;i++) {
+    const bEl = document.getElementById('adj-base-'+i);
+    const sEl = document.getElementById('adj-step-'+i);
+    if(bEl) adjBase[i] = parseFloat(bEl.value)||adjBase[i];
+    if(sEl) adjStep[i] = parseFloat(sEl.value)||adjStep[i];
+  }
+  globalMarkup = parseFloat(document.getElementById('globalMarkup')?.value||0);
+  renderPreviewTable();
+  chartsBuilt = false; // force re-render if user goes to chart
+  buildTables();
+  calcPrice();
+}
+
+function resetAdjust() {
+  adjBase = [...DEFAULT_BASE];
+  adjStep = [...DEFAULT_OZ_STEP];
+  globalMarkup = 0;
+  document.getElementById('globalMarkup').value = 0;
+  document.getElementById('globalMarkupVal').textContent = '+0%';
+  buildAdjustUI();
+  buildTables();
+  calcPrice();
+}
+
+function renderPreviewTable() {
+  const wrap = document.getElementById('previewTableWrap');
+  if (!wrap) return;
+  const cols = [1,2,3,4,5,6,8,10,12,16];
+  let html = '<table><thead><tr><th>Zone</th>';
+  cols.forEach(c => html += '<th>'+c+'oz</th>');
+  html += '</tr></thead><tbody>';
+  for(let z=1;z<=8;z++){
+    const zi=z-1;
+    html += '<tr><td><span class="zone-label" style="background:'+ZONE_COLORS_SOFT[zi]+';color:'+ZONE_COLORS[zi]+'">Zone '+z+'</span></td>';
+    cols.forEach(c=>{
+      const p = +(getOzPrice(zi,c)*(1+globalMarkup/100)).toFixed(2);
+      html += '<td><span class="price-cell" style="color:'+ZONE_COLORS[zi]+'">$'+p.toFixed(2)+'</span></td>';
+    });
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════════
+//  EXPORT EXCEL
+// ═══════════════════════════════════════════════════════
+function exportExcel() {
+  let csv = 'GOFO Standard 价卡测算表\n';
+  csv += '始发地: CA 90066\n\n';
+  csv += '=== 第一部分: oz 段 (1oz-16oz) ===\n';
+  csv += '重量,' + Array.from({length:16},(_,i)=>(i+1)+'oz').join(',') + '\n';
+  for(let z=1;z<=8;z++){
+    const row = Array.from({length:16},(_,i)=>getOzPrice(z-1,i+1).toFixed(2));
+    csv += 'Zone ' + z + ',' + row.join(',') + '\n';
+  }
+  csv += '\n=== 第二部分: lb 段 (1lb-16lb) ===\n';
+  csv += '重量,' + Array.from({length:16},(_,i)=>(i+1)+'lb').join(',') + '\n';
+  for(let z=1;z<=8;z++){
+    const row = Array.from({length:16},(_,i)=>getLbPrice(z-1,i+1).toFixed(2));
+    csv += 'Zone ' + z + ',' + row.join(',') + '\n';
+  }
+  csv += '\n=== 定价规则 ===\n';
+  csv += '始发仓,CA 90066\n';
+  csv += 'Zone 1-4 oz增幅,$0.02/oz\n';
+  csv += 'Zone 5-6 oz增幅,$0.03/oz\n';
+  csv += 'Zone 7 oz增幅,$0.04/oz\n';
+  csv += 'Zone 8 oz增幅,$0.05/oz\n';
+  csv += 'PR特殊费率,Zone 8实际$4.04起\n';
+  csv += '全局加价率,' + globalMarkup + '%\n';
+  downloadCSV(csv, 'GOFO价卡_' + new Date().toISOString().slice(0,10) + '.csv');
+}
+
+function exportOrdersExcel() {
+  let csv = '运单号,目的地,重量(lb),尺寸(in),服务商,Zone,距离(miles),运费($),状态\n';
+  ORDERS.forEach(o => {
+    csv += [o.id,o.city,o.wt,o.dims,o.carrier,o.zone,o.dist,o.price,o.status].join(',') + '\n';
+  });
+  downloadCSV(csv, '订单明细_' + new Date().toISOString().slice(0,10) + '.csv');
+}
+
+function downloadCSV(content, filename) {
+  const BOM = '\uFEFF';
+  const blob = new Blob([BOM + content], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+}
+
+// ═══════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════
+calcPrice();
+buildTables();
+renderOrders(ORDERS);
+</script>
+</body>
+</html>
